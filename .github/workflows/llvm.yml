@@ -17,7 +17,7 @@ permissions:
   actions: read
 
 env:
-  llvmversion: ${{ github.event.inputs.llvmversion }}
+  llvmversion: ${{ github.event.inputs.llvmversion || 'llvmorg-23.1.8'  }}
 
 jobs:
   windows:
