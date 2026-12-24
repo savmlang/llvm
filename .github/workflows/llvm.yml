@@ -235,12 +235,16 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends \
             ca-certificates \
-            cmake \
             ninja-build \
             python3 \
             tar \
             gzip \
             build-essential
+
+          CMAKE_VER="3.31.12"
+          curl -fsSL "https://github.com/Kitware/CMake/releases/download/v${CMAKE_VER}/cmake-${CMAKE_VER}-linux-x86_64.tar.gz" \
+            | tar -xz -C /usr/local --strip-components=1
+          cmake --version
 
       - name: Checkout
         uses: actions/checkout@v6
