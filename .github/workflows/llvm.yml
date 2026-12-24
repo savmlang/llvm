@@ -107,12 +107,8 @@ jobs:
         include:
           # MacOS
           - arch: AArch64
-            os: macos-26
+            os: macos-latest
             triple: arm64-apple-darwin
-
-          - arch: X86
-            os: macos-26-intel
-            triple: x86_64-apple-darwin
 
     runs-on: ${{ matrix.os }}
 
@@ -172,9 +168,9 @@ jobs:
             install: clang lld libc6-dev-arm64-cross crossbuild-essential-arm64
               gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
             triple: aarch64-linux-gnu
-            dpkg: sudo dpkg --add-architecture arm64
+            dpkg: dpkg --add-architecture arm64
             script: |
-              sudo apt-get install -y --fix-missing libc6:arm64 libgcc1:arm64
+              apt-get install -y --fix-missing libc6:arm64 libgcc1:arm64
 
             # x86_64 (x64)
           - arch: X86
@@ -194,50 +190,68 @@ jobs:
           #   install: clang lld libc6-dev-loong64-cross
           #   triple: loongarch64-linux-gnu
           #   script: |
-          #     sudo dpkg --add-architecture arm64
-          #     sudo apt-get update
-          #     sudo apt-get install -y libc6:arm64 libgcc1:arm64
+          #     dpkg --add-architecture arm64
+          #     apt-get update
+          #     apt-get install -y libc6:arm64 libgcc1:arm64
 
           # ARMv7 (HF)
           - arch: ARM
             install: clang lld libc6-dev-armhf-cross gcc-arm-linux-gnueabihf
               g++-arm-linux-gnueabihf binutils-arm-linux-gnueabihf
             triple: arm-linux-gnueabihf
-            dpkg: sudo dpkg --add-architecture armhf
+            dpkg: dpkg --add-architecture armhf
             script: |
-              sudo apt-get install -y --fix-missing libc6:armhf libgcc1:armhf
+              apt-get install -y --fix-missing libc6:armhf libgcc1:armhf
 
             # RISCV64
           - arch: RISCV
             install: clang lld libc6-dev-riscv64-cross gcc-riscv64-linux-gnu
               g++-riscv64-linux-gnu binutils-riscv64-linux-gnu
             triple: riscv64-linux-gnu
-            dpkg: sudo dpkg --add-architecture riscv64
+            dpkg: dpkg --add-architecture riscv64
             script: |
-              sudo apt-get install -y --fix-missing libc6:riscv64 libgcc1:riscv64
+              apt-get install -y --fix-missing libc6:riscv64 libgcc1:riscv64
 
             # PowerPC
           - arch: PowerPC
             install: clang lld libc6-dev-ppc64el-cross gcc-powerpc64le-linux-gnu
               g++-powerpc64le-linux-gnu binutils-powerpc64le-linux-gnu
             triple: powerpc64le-linux-gnu
-            dpkg: sudo dpkg --add-architecture ppc64el
+            dpkg: dpkg --add-architecture ppc64el
             script: |
-              sudo apt-get install -y --fix-missing libc6:ppc64el libgcc1:ppc64el
+              apt-get install -y --fix-missing libc6:ppc64el libgcc1:ppc64el
 
     runs-on: ubuntu-latest
 
+    container:
+      image: ubuntu:24.04
+
+    env:
+      DEBIAN_FRONTEND: noninteractive
+
     steps:
+      - name: Setup Core Dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates \
+            cmake \
+            ninja-build \
+            python3 \
+            tar \
+            gzip \
+            build-essential
+
       - name: Checkout
         uses: actions/checkout@v6
 
       - name: Install Dependencies
         run: |
           # 1. Update existing sources to only look for amd64
-          sudo sed -i 's/^deb http/deb [arch=amd64] http/' /etc/apt/sources.list
-          sudo find /etc/apt/sources.list.d/ -type f -name "*.list" -exec sudo sed -i 's/^deb http/deb [arch=amd64] http/' {} +
+          sed -i 's/^deb http/deb [arch=amd64] http/' /etc/apt/sources.list
+          find /etc/apt/sources.list.d/ -type f -name "*.list" -exec sed -i 's/^deb http/deb [arch=amd64] http/' {} +
 
-          cat <<EOF | sudo tee /etc/apt/sources.list.d/arm-ports.list
+          cat <<EOF | tee /etc/apt/sources.list.d/arm-ports.list
           deb [arch=arm64,armhf,riscv64,ppc64el,mips64el] http://ports.ubuntu.com/ubuntu-ports noble main restricted universe multiverse
           deb [arch=arm64,armhf,riscv64,ppc64el,mips64el] http://ports.ubuntu.com/ubuntu-ports noble-updates main restricted universe multiverse
           deb [arch=arm64,armhf,riscv64,ppc64el,mips64el] http://ports.ubuntu.com/ubuntu-ports noble-security main restricted universe multiverse
@@ -245,8 +259,8 @@ jobs:
 
           ${{ matrix.dpkg }}
 
-          sudo apt-get update -o Acquire::RaiseErrors=false || true
-          sudo apt-get install -y --fix-missing lld ${{ matrix.install }}
+          apt-get update -o Acquire::RaiseErrors=false || true
+          apt-get install -y --fix-missing lld ${{ matrix.install }}
           ${{ matrix.script }}
 
       - name: Checkout LLVM
