@@ -69,6 +69,9 @@ jobs:
 
           call "%VS_PATH%\VC\Auxiliary\Build\vcvarsall.bat" ${{ matrix.vsmode }}
 
+          clang-cl --version
+          lld-link --version
+
           :: Build
           cmake -G Ninja -S llvm -B build ^
             -DCMAKE_BUILD_TYPE=Release ^
@@ -78,7 +81,10 @@ jobs:
             -DLLVM_INCLUDE_TESTS=OFF ^
             -DLLVM_ENABLE_PROJECTS="llvm;lld" ^
             -DLLVM_ENABLE_PLUGINS=OFF ^
-            -DCMAKE_INSTALL_PREFIX=install
+            -DCMAKE_INSTALL_PREFIX=install ^
+            -DCMAKE_C_COMPILER=clang-cl ^
+            -DCMAKE_CXX_COMPILER=clang-cl ^
+            -DCMAKE_LINKER=lld-link
 
           ninja -C build llvm-config
           ninja -C build install
