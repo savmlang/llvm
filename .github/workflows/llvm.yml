@@ -239,7 +239,9 @@ jobs:
             python3 \
             tar \
             gzip \
-            build-essential
+            build-essential \
+            curl \
+            ca-certificates
 
           CMAKE_VER="3.31.12"
           curl -fsSL "https://github.com/Kitware/CMake/releases/download/v${CMAKE_VER}/cmake-${CMAKE_VER}-linux-x86_64.tar.gz" \
