@@ -8,7 +8,7 @@ on:
     inputs:
       llvmversion:
         type: string
-        default: llvmorg-22.1.3
+        default: llvmorg-23.1.8
         description: Enter the llvmorg version
         required: true
 
