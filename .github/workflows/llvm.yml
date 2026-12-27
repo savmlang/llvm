@@ -425,9 +425,9 @@ jobs:
             -DCMAKE_SYSTEM_NAME=Linux \
             -DCMAKE_C_COMPILER=clang \
             -DCMAKE_CXX_COMPILER=clang++ \
-            -DCMAKE_C_FLAGS="--target=${{ matrix.triple }} --rtlib=compiler-rt" \
-            -DCMAKE_CXX_FLAGS="--target=${{ matrix.triple }} -stdlib=libc++ --rtlib=compiler-rt --unwindlib=libunwind" \
-            -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=lld --rtlib=compiler-rt --unwindlib=libunwind" \
+            -DCMAKE_C_FLAGS="--target=${{ matrix.triple }}" \
+            -DCMAKE_CXX_FLAGS="--target=${{ matrix.triple }}" \
+            -DCMAKE_EXE_LINKER_FLAGS="-static -fuse-ld=lld -Wl,--allow-multiple-definition -lunwind" \
             -DLLVM_TABLEGEN=$(pwd)/native-llvm-tblgen \
             -DLLVM_DEFAULT_TARGET_TRIPLE=${{ matrix.triple }} \
             -DLLVM_TARGETS_TO_BUILD="${{ matrix.arch }}" \
