@@ -376,6 +376,9 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    env:
+      QEMU_LD_PREFIX: /home/runner/sysroot
+
     steps:
       - name: Checkout
         uses: actions/checkout@v6
