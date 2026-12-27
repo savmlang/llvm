@@ -357,11 +357,11 @@ jobs:
           - arch: X86
             triple: i586-alpine-linux-musl
             platform: linux/386
-            flags: -DCMAKE_C_FLAGS="-m32" -DCMAKE_CXX_FLAGS="-m32" -DCMAKE_EXE_LINKER_FLAGS="-m32" -DCMAKE_SHARED_LINKER_FLAGS="-m32"
+            flags: -DCMAKE_C_FLAGS="--target=i586-alpine-linux-musl -m32" -DCMAKE_CXX_FLAGS="--target=i586-alpine-linux-musl -m32" -DCMAKE_EXE_LINKER_FLAGS="-m32" -DCMAKE_SHARED_LINKER_FLAGS="-m32"
 
           # ARMv7 (HF)
           - arch: ARM
-            triple: arm-alpine-linux-musleabihf
+            triple: armv7-alpine-linux-musleabihf
             platform: linux/arm/v7
 
             # RISCV64
