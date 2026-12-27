@@ -190,17 +190,8 @@ jobs:
           - arch: X86
             install: clang lld gcc-multilib g++-multilib
             triple: i686-linux-gnu
-            flags: -DCMAKE_C_FLAGS="-m32" -DCMAKE_CXX_FLAGS="-m32"
+            flags: -DCMAKE_C_FLAGS="-m32" -DCMAKE_CXX_FLAGS="-m32" -DCMAKE_EXE_LINKER_FLAGS="-m32" -DCMAKE_SHARED_LINKER_FLAGS="-m32"
             sysroot: ""
-
-          # LoongArch64
-          # - arch: LoongArch
-          #   install: clang lld libc6-dev-loong64-cross
-          #   triple: loongarch64-linux-gnu
-          #   script: |
-          #     dpkg --add-architecture arm64
-          #     apt-get update
-          #     apt-get install -y libc6:arm64 libgcc1:arm64
 
           # ARMv7 (HF)
           - arch: ARM
@@ -308,8 +299,8 @@ jobs:
             -DCMAKE_SYSTEM_NAME=Linux \
             -DCMAKE_C_COMPILER=clang \
             -DCMAKE_CXX_COMPILER=clang++ \
-            -DCMAKE_C_FLAGS="--target=${{ matrix.triple }} -fuse-ld=lld ${{ matrix.sysroot }}" \
-            -DCMAKE_CXX_FLAGS="--target=${{ matrix.triple }} -fuse-ld=lld ${{ matrix.sysroot }}" \
+            -DCMAKE_C_FLAGS="--target=${{ matrix.triple }} ${{ matrix.sysroot }}" \
+            -DCMAKE_CXX_FLAGS="--target=${{ matrix.triple }} ${{ matrix.sysroot }}" \
             -DLLVM_TABLEGEN=$(pwd)/native-llvm-tblgen \
             -DLLVM_DEFAULT_TARGET_TRIPLE=${{ matrix.triple }} \
             -DLLVM_TARGETS_TO_BUILD="${{ matrix.arch }}" \
@@ -344,6 +335,130 @@ jobs:
           name: llvm-static-${{ matrix.triple }}
           path: llvm-static-${{ matrix.triple }}.tar.gz
           archive: true
+
+  linux_musl:
+    name: Build LLVM MUSL (${{ matrix.triple }})
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Arm64
+          - arch: AArch64
+            triple: aarch64-alpine-linux-musl
+            platform: linux/arm64/v8
+
+            # x86_64 (x64)
+          - arch: X86
+            triple: x86_64-alpine-linux-musl
+            platform: linux/amd64
+
+          # i686 (x86 32-bit)
+          - arch: X86
+            triple: i586-alpine-linux-musl
+            platform: linux/386
+            flags: -DCMAKE_C_FLAGS="-m32" -DCMAKE_CXX_FLAGS="-m32" -DCMAKE_EXE_LINKER_FLAGS="-m32" -DCMAKE_SHARED_LINKER_FLAGS="-m32"
+
+          # ARMv7 (HF)
+          - arch: ARM
+            triple: arm-alpine-linux-musleabihf
+            platform: linux/arm/v7
+
+            # RISCV64
+          - arch: RISCV
+            triple: riscv64-alpine-linux-musl
+            platform: linux/riscv64
+
+            # PowerPC
+          - arch: PowerPC
+            triple: powerpc64le-alpine-linux-musl
+            platform: linux/ppc64le
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Install Dependencies
+        run: |
+          apt-get update 
+          apt-get install -y --fix-missing podman clang lld qemu-user-binfmt ${{ matrix.install }}
+
+      - name: Build sysroot
+        run: |
+          export TARGET_PLATFORM="${{ matrix.platform }}"
+          bash ./scripts/muslbuilds/sysroot.sh
+
+      - name: Checkout LLVM
+        uses: actions/checkout@v6
+        with:
+          repository: llvm/llvm-project
+          path: llvm
+          fetch-depth: 1
+          ref: ${{ env.llvmversion }}
+
+      - name: Build LLVM
+        working-directory: llvm
+        run: |
+          export CC=clang
+          export CXX=clang++
+
+          # LLVM Host
+          cmake -G Ninja -S llvm -B build_native \
+            -DLLVM_TARGETS_TO_BUILD="Native" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DLLVM_USE_LINKER=lld
+          ninja -C build_native llvm-tblgen
+
+          rm -rf .git
+          cp $(pwd)/build_native/bin/llvm-tblgen $(pwd)/native-llvm-tblgen
+          rm -rf build_native
+
+          # Cross Build
+          cmake -G Ninja -S llvm -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_SYSTEM_NAME=Linux \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_C_FLAGS="--target=${{ matrix.triple }}" \
+            -DCMAKE_CXX_FLAGS="--target=${{ matrix.triple }}" \
+            -DLLVM_TABLEGEN=$(pwd)/native-llvm-tblgen \
+            -DLLVM_DEFAULT_TARGET_TRIPLE=${{ matrix.triple }} \
+            -DLLVM_TARGETS_TO_BUILD="${{ matrix.arch }}" \
+            -DCMAKE_SYSROOT="$HOME/sysroot" \
+            -DLLVM_BUILD_STATIC=ON \
+            -DLLVM_BUILD_TOOLS=OFF \
+            -DLLVM_TOOL_LTO_BUILD=OFF \
+            -DLLVM_ENABLE_PROJECTS="llvm;lld" \
+            -DLLVM_INCLUDE_TESTS=OFF \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=OFF \
+            -DLLVM_ENABLE_PLUGINS=OFF \
+            -DCMAKE_INSTALL_PREFIX=install \
+            -DLLVM_USE_LINKER=lld ${{ matrix.flags }} \
+            -DLLVM_ENABLE_ZLIB=OFF \
+            -DLLVM_ENABLE_ZSTD=OFF \
+            -DLLVM_ENABLE_TERMINFO=OFF \
+            -DLLVM_STATIC_LINK_CXX_STDLIB=ON
+
+          ninja -C build llvm-config 
+          ninja -C build install
+
+          mkdir -p install/bin
+          cp build/bin/llvm-config* install/bin/
+
+      - name: Tar
+        run: |
+          tar -czvf llvm-static-${{ matrix.triple }}.tar.gz \
+            -C llvm/install lib include bin
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: llvm-static-${{ matrix.triple }}
+          path: llvm-static-${{ matrix.triple }}.tar.gz
+          archive: true
+
 
   release-llvm:
     name: Release LLVM
