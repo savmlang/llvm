@@ -3,6 +3,13 @@ FROM alpine:3.24
 RUN apk update && apk upgrade --no-cache && apk add --no-cache \
   musl-dev \
   linux-headers \
+  gcc \
   g++ \
+  libstdc++-dev \
+  libgcc \
+  llvm-libunwind-dev \
+  llvm-libunwind-static \
+  compiler-rt \
+  compiler-rt-static \
   zlib-dev zlib-static \
   zstd-dev zstd-static
