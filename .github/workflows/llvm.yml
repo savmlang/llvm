@@ -388,7 +388,7 @@ jobs:
       - name: Build sysroot
         run: |
           export TARGET_PLATFORM="${{ matrix.platform }}"
-          bash ./scripts/muslbuilds/sysroot.sh
+          bash ./musl/sysroot.sh
 
       - name: Checkout LLVM
         uses: actions/checkout@v6
