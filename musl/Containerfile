@@ -1,0 +1,8 @@
+FROM alpine:3.24
+
+RUN apk update && apk upgrade --no-cache && apk add --no-cache \
+  musl-dev \
+  linux-headers \
+  g++ \
+  zlib-dev zlib-static \
+  zstd-dev zstd-static
