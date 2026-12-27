@@ -84,7 +84,7 @@ jobs:
             -DCMAKE_LINKER=lld-link ^
             -DLLVM_BUILD_TOOLS=OFF ^
             -DLLVM_INCLUDE_TESTS=OFF ^
-            -DLLVM_ENABLE_PROJECTS="llvm;lld" ^
+            -DLLVM_ENABLE_PROJECTS="llvm" ^
             -DLLVM_ENABLE_PLUGINS=OFF ^
             -DCMAKE_INSTALL_PREFIX=install
 
@@ -141,7 +141,7 @@ jobs:
             -DLLVM_DEFAULT_TARGET_TRIPLE=${{ matrix.triple }} \
             -DLLVM_TARGETS_TO_BUILD="${{ matrix.arch }}" \
             -DLLVM_BUILD_TOOLS=OFF \
-            -DLLVM_ENABLE_PROJECTS="llvm;lld" \
+            -DLLVM_ENABLE_PROJECTS="llvm" \
             -DLLVM_INCLUDE_TESTS=OFF \
             -DLLVM_ENABLE_PLUGINS=OFF \
             -DCMAKE_INSTALL_PREFIX=install
@@ -307,7 +307,7 @@ jobs:
             -DLLVM_BUILD_STATIC=ON \
             -DLLVM_BUILD_TOOLS=OFF \
             -DLLVM_TOOL_LTO_BUILD=OFF \
-            -DLLVM_ENABLE_PROJECTS="llvm;lld" \
+            -DLLVM_ENABLE_PROJECTS="llvm" \
             -DLLVM_INCLUDE_TESTS=OFF \
             -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
             -DLLVM_ENABLE_PLUGINS=OFF \
@@ -418,6 +418,7 @@ jobs:
           cp $(pwd)/build_native/bin/llvm-tblgen $(pwd)/native-llvm-tblgen
           rm -rf build_native
 
+          export LDFLAGS="-fuse-ld=lld"
           # Cross Build
           cmake -G Ninja -S llvm -B build \
             -DCMAKE_BUILD_TYPE=Release \
@@ -433,7 +434,7 @@ jobs:
             -DLLVM_BUILD_STATIC=ON \
             -DLLVM_BUILD_TOOLS=OFF \
             -DLLVM_TOOL_LTO_BUILD=OFF \
-            -DLLVM_ENABLE_PROJECTS="llvm;lld" \
+            -DLLVM_ENABLE_PROJECTS="llvm" \
             -DLLVM_INCLUDE_TESTS=OFF \
             -DCMAKE_POSITION_INDEPENDENT_CODE=OFF \
             -DLLVM_ENABLE_PLUGINS=OFF \
@@ -442,7 +443,8 @@ jobs:
             -DLLVM_ENABLE_ZLIB=OFF \
             -DLLVM_ENABLE_ZSTD=OFF \
             -DLLVM_ENABLE_TERMINFO=OFF \
-            -DLLVM_STATIC_LINK_CXX_STDLIB=ON
+            -DLLVM_STATIC_LINK_CXX_STDLIB=ON \
+            -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY
 
           ninja -C build llvm-config 
           ninja -C build install
