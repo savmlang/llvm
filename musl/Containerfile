@@ -6,10 +6,11 @@ RUN apk update && apk upgrade --no-cache && apk add --no-cache \
   gcc \
   g++ \
   libstdc++-dev \
+  libc++-dev \
+  libc++-static \
   libgcc \
   llvm-libunwind-dev \
   llvm-libunwind-static \
   compiler-rt \
-  compiler-rt-static \
   zlib-dev zlib-static \
   zstd-dev zstd-static
