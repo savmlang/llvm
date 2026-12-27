@@ -107,22 +107,29 @@ jobs:
           path: llvm-static-${{ matrix.triple }}.tar.gz
           archive: true
 
-  macos:
+  macos_cross:
     name: Build LLVM (${{ matrix.triple }})
 
     strategy:
       matrix:
         include:
-          # MacOS
           - arch: AArch64
-            os: macos-latest
             triple: arm64-apple-darwin
+            zig_target: aarch64-macos
 
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-26.04-arm
 
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+
+      - name: Setup Zig
+        uses: https://codeberg.org
+
+      - name: Install Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build
 
       - name: Checkout LLVM
         uses: actions/checkout@v6
@@ -132,18 +139,72 @@ jobs:
           fetch-depth: 1
           ref: ${{ env.llvmversion }}
 
-      - name: Build LLVM
+      - name: Create Zig Cross-Compiler Wrappers
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+          cat << 'EOF' > "$HOME/.local/bin/zig-cc-darwin"
+          #!/bin/sh
+          exec zig cc -target ${{ matrix.zig_target }} "$@"
+          EOF
+
+          cat << 'EOF' > "$HOME/.local/bin/zig-cxx-darwin"
+          #!/bin/sh
+          exec zig c++ -target ${{ matrix.zig_target }} "$@"
+          EOF
+
+          cat << 'EOF' > "$HOME/.local/bin/zig-ar"
+          #!/bin/sh
+          exec zig ar "$@"
+          EOF
+
+          cat << 'EOF' > "$HOME/.local/bin/zig-ranlib"
+          #!/bin/sh
+          exec zig ranlib "$@"
+          EOF
+
+          chmod +x "$HOME/.local/bin/zig-"*
+
+      - name: Build Native llvm-tblgen
         working-directory: llvm
         run: |
-          # Build
+          cmake -G Ninja -S llvm -B build-native \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DLLVM_TARGETS_TO_BUILD="${{ matrix.arch }}" \
+            -DLLVM_ENABLE_PROJECTS="" \
+            -DLLVM_INCLUDE_TESTS=OFF \
+            -DLLVM_INCLUDE_BENCHMARKS=OFF \
+            -DLLVM_INCLUDE_EXAMPLES=OFF
+
+          ninja -C build-native llvm-tblgen
+
+      - name: Build LLVM (Darwin Cross)
+        working-directory: llvm
+        run: |
           cmake -G Ninja -S llvm -B build \
             -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_SYSTEM_NAME=Darwin \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_C_COMPILER=zig-cc-darwin \
+            -DCMAKE_CXX_COMPILER=zig-cxx-darwin \
+            -DCMAKE_AR="$HOME/.local/bin/zig-ar" \
+            -DCMAKE_RANLIB="$HOME/.local/bin/zig-ranlib" \
+            -DLLVM_TABLEGEN="$PWD/build-native/bin/llvm-tblgen" \
             -DLLVM_DEFAULT_TARGET_TRIPLE=${{ matrix.triple }} \
             -DLLVM_TARGETS_TO_BUILD="${{ matrix.arch }}" \
             -DLLVM_BUILD_TOOLS=OFF \
             -DLLVM_ENABLE_PROJECTS="llvm" \
             -DLLVM_INCLUDE_TESTS=OFF \
+            -DLLVM_INCLUDE_BENCHMARKS=OFF \
+            -DLLVM_INCLUDE_EXAMPLES=OFF \
             -DLLVM_ENABLE_PLUGINS=OFF \
+            -DLLVM_ENABLE_TERMINFO=OFF \
+            -DLLVM_ENABLE_LIBXML2=OFF \
+            -DLLVM_ENABLE_ZLIB=OFF \
+            -DLLVM_ENABLE_ZSTD=OFF \
+            -DLLVM_ENABLE_CURL=OFF \
+            -DLLVM_ENABLE_HTTPLIB=OFF \
             -DCMAKE_INSTALL_PREFIX=install
 
           ninja -C build llvm-config
@@ -151,6 +212,8 @@ jobs:
 
           mkdir -p install/bin
           cp build/bin/llvm-config* install/bin/
+
+          file install/bin/llvm-config
 
       - name: Tar
         run: |
@@ -163,6 +226,63 @@ jobs:
           name: llvm-static-${{ matrix.triple }}
           path: llvm-static-${{ matrix.triple }}.tar.gz
           archive: true
+
+  # macos:
+  #   name: Build LLVM (${{ matrix.triple }})
+
+  #   strategy:
+  #     matrix:
+  #       include:
+  #         # MacOS
+  #         - arch: AArch64
+  #           os: macos-latest
+  #           triple: arm64-apple-darwin
+
+  #   runs-on: ${{ matrix.os }}
+
+  #   steps:
+  #     - name: Checkout
+  #       uses: actions/checkout@v6
+
+  #     - name: Checkout LLVM
+  #       uses: actions/checkout@v6
+  #       with:
+  #         repository: llvm/llvm-project
+  #         path: llvm
+  #         fetch-depth: 1
+  #         ref: ${{ env.llvmversion }}
+
+  #     - name: Build LLVM
+  #       working-directory: llvm
+  #       run: |
+  #         # Build
+  #         cmake -G Ninja -S llvm -B build \
+  #           -DCMAKE_BUILD_TYPE=Release \
+  #           -DLLVM_DEFAULT_TARGET_TRIPLE=${{ matrix.triple }} \
+  #           -DLLVM_TARGETS_TO_BUILD="${{ matrix.arch }}" \
+  #           -DLLVM_BUILD_TOOLS=OFF \
+  #           -DLLVM_ENABLE_PROJECTS="llvm" \
+  #           -DLLVM_INCLUDE_TESTS=OFF \
+  #           -DLLVM_ENABLE_PLUGINS=OFF \
+  #           -DCMAKE_INSTALL_PREFIX=install
+
+  #         ninja -C build llvm-config
+  #         ninja -C build install
+
+  #         mkdir -p install/bin
+  #         cp build/bin/llvm-config* install/bin/
+
+  #     - name: Tar
+  #       run: |
+  #         tar -czvf llvm-static-${{ matrix.triple }}.tar.gz \
+  #           -C llvm/install lib include bin
+
+  #     - name: Upload Artifact
+  #       uses: actions/upload-artifact@v7
+  #       with:
+  #         name: llvm-static-${{ matrix.triple }}
+  #         path: llvm-static-${{ matrix.triple }}.tar.gz
+  #         archive: true
 
   linux:
     name: Build LLVM (${{ matrix.triple }})
@@ -473,7 +593,7 @@ jobs:
 
     runs-on: ubuntu-latest
 
-    needs: [ windows, macos, linux ]
+    needs: [ windows, macos_cross, linux ]
 
     steps:
       - name: Checkout
