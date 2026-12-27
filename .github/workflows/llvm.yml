@@ -185,6 +185,7 @@ jobs:
           cmake -G Ninja -S llvm -B build \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_SYSTEM_NAME=Darwin \
+            -DLLVM_HOST_TRIPLE=arm64-apple-darwin \
             -DCMAKE_OSX_ARCHITECTURES=arm64 \
             -DCMAKE_C_COMPILER=zig-cc-darwin \
             -DCMAKE_CXX_COMPILER=zig-cxx-darwin \
