@@ -166,7 +166,7 @@ jobs:
 
           chmod +x "$HOME/.local/bin/zig-"*
 
-      - name: Build Native llvm-tblgen
+      - name: Build LLVM
         working-directory: llvm
         run: |
           cmake -G Ninja -S llvm -B build-native \
@@ -177,27 +177,30 @@ jobs:
             -DLLVM_INCLUDE_BENCHMARKS=OFF \
             -DLLVM_INCLUDE_EXAMPLES=OFF
 
-          ninja -C build-native llvm-tblgen
+          ninja -C build-native llvm-tblgen LLVMSupport LLVMDemangle
 
-      - name: Build LLVM (Darwin Cross)
-        working-directory: llvm
-        run: |
+          # Build
           cmake -G Ninja -S llvm -B build \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_SYSTEM_NAME=Darwin \
             -DLLVM_HOST_TRIPLE=arm64-apple-darwin \
             -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            `# Custom ZIG Compilers` \
             -DCMAKE_C_COMPILER=zig-cc-darwin \
             -DCMAKE_CXX_COMPILER=zig-cxx-darwin \
             -DCMAKE_AR="$HOME/.local/bin/zig-ar" \
             -DCMAKE_RANLIB="$HOME/.local/bin/zig-ranlib" \
-            -DLLVM_TABLEGEN="$PWD/build-native/bin/llvm-tblgen" \
+            `# Tablegen` \
+            -DLLVM_TABLEGEN="$PWD/build-native/bin/llvm-tblgen" \ 
+            `# Targets` \
             -DLLVM_DEFAULT_TARGET_TRIPLE=${{ matrix.triple }} \
             -DLLVM_TARGETS_TO_BUILD="${{ matrix.arch }}" \
             -DLLVM_BUILD_TOOLS=OFF \
             -DLLVM_ENABLE_PROJECTS="llvm" \
             -DLLVM_INCLUDE_TESTS=OFF \
-            -DLLVM_INCLUDE_BENCHMARKS=OFF \
+            -DLLVM_ENABLE_PLUGINS=OFF \
+            -DLLVM_INCLUDE_BENCHMARKS=OFF \ 
+            `# Extra things to disable` \
             -DLLVM_INCLUDE_EXAMPLES=OFF \
             -DLLVM_ENABLE_PLUGINS=OFF \
             -DLLVM_ENABLE_TERMINFO=OFF \
@@ -206,13 +209,29 @@ jobs:
             -DLLVM_ENABLE_ZSTD=OFF \
             -DLLVM_ENABLE_CURL=OFF \
             -DLLVM_ENABLE_HTTPLIB=OFF \
+            `# CMAKE LLVM Install` \
             -DCMAKE_INSTALL_PREFIX=install
 
           ninja -C build llvm-config
-          ninja -C build install
+          ninja -C build install/strip
+
+          llvm-strip -S install/lib/*.a
 
           mkdir -p install/bin
           cp build/bin/llvm-config* install/bin/
+
+          mkdir -p install/cross
+          
+          clang++ -std=c++17 -O2 \
+            -I llvm/tools/llvm-config \
+            -I build/tools/llvm-config \
+            -I llvm/include \
+            -I build/include \
+            llvm/tools/llvm-config/llvm-config.cpp \
+            build-native/lib/libLLVMSupport.a \
+            build-native/lib/libLLVMDemangle.a \
+            -lpthread -ldl \
+            -o install/cross/llvm-config
 
           file install/bin/llvm-config
 
