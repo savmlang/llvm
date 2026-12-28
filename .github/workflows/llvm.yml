@@ -139,8 +139,12 @@ jobs:
           fetch-depth: 1
           ref: ${{ env.llvmversion }}
 
-      - name: Create Zig Cross-Compiler Wrappers
+      - name: Install LLVM & Create Cross-Compiler Wrappers
         run: |
+          sudo apt-get update && sudo apt-get install -y llvm-22
+
+          llvm-strip-22 --version
+
           mkdir -p "$HOME/.local/bin"
           echo "$HOME/.local/bin" >> $GITHUB_PATH
 
@@ -225,7 +229,7 @@ jobs:
           ninja -C build llvm-config
           ninja -C build install/strip
 
-          llvm-strip -S install/lib/*.a
+          llvm-strip-22 -S install/lib/*.a
 
           mkdir -p install/bin
           cp build/bin/llvm-config* install/bin/
