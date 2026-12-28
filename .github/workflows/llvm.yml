@@ -180,37 +180,47 @@ jobs:
           ninja -C build-native llvm-tblgen LLVMSupport LLVMDemangle
 
           # Build
-          cmake -G Ninja -S llvm -B build \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_SYSTEM_NAME=Darwin \
-            -DLLVM_HOST_TRIPLE=arm64-apple-darwin \
-            -DCMAKE_OSX_ARCHITECTURES=arm64 \
-            `# Custom ZIG Compilers` \
-            -DCMAKE_C_COMPILER=zig-cc-darwin \
-            -DCMAKE_CXX_COMPILER=zig-cxx-darwin \
-            -DCMAKE_AR="$HOME/.local/bin/zig-ar" \
-            -DCMAKE_RANLIB="$HOME/.local/bin/zig-ranlib" \
-            `# Tablegen` \
-            -DLLVM_TABLEGEN="$PWD/build-native/bin/llvm-tblgen" \ 
-            `# Targets` \
-            -DLLVM_DEFAULT_TARGET_TRIPLE=${{ matrix.triple }} \
-            -DLLVM_TARGETS_TO_BUILD="${{ matrix.arch }}" \
-            -DLLVM_BUILD_TOOLS=OFF \
-            -DLLVM_ENABLE_PROJECTS="llvm" \
-            -DLLVM_INCLUDE_TESTS=OFF \
-            -DLLVM_ENABLE_PLUGINS=OFF \
-            -DLLVM_INCLUDE_BENCHMARKS=OFF \ 
-            `# Extra things to disable` \
-            -DLLVM_INCLUDE_EXAMPLES=OFF \
-            -DLLVM_ENABLE_PLUGINS=OFF \
-            -DLLVM_ENABLE_TERMINFO=OFF \
-            -DLLVM_ENABLE_LIBXML2=OFF \
-            -DLLVM_ENABLE_ZLIB=OFF \
-            -DLLVM_ENABLE_ZSTD=OFF \
-            -DLLVM_ENABLE_CURL=OFF \
-            -DLLVM_ENABLE_HTTPLIB=OFF \
-            `# CMAKE LLVM Install` \
-            -DCMAKE_INSTALL_PREFIX=install
+          cmake_args=(
+            -G Ninja
+            -S llvm
+            -B build
+            -DCMAKE_BUILD_TYPE=Release
+            -DCMAKE_SYSTEM_NAME=Darwin
+            -DLLVM_HOST_TRIPLE=arm64-apple-darwin
+            -DCMAKE_OSX_ARCHITECTURES=arm64
+
+            # Custom ZIG Compilers
+            -DCMAKE_C_COMPILER=zig-cc-darwin
+            -DCMAKE_CXX_COMPILER=zig-cxx-darwin
+            -DCMAKE_AR="$HOME/.local/bin/zig-ar"
+            -DCMAKE_RANLIB="$HOME/.local/bin/zig-ranlib"
+
+            # Tablegen
+            -DLLVM_TABLEGEN="$PWD/build-native/bin/llvm-tblgen"
+
+            # Targets
+            -DLLVM_DEFAULT_TARGET_TRIPLE="${{ matrix.triple }}"
+            -DLLVM_TARGETS_TO_BUILD="${{ matrix.arch }}"
+            -DLLVM_BUILD_TOOLS=OFF
+            -DLLVM_ENABLE_PROJECTS="llvm"
+            -DLLVM_INCLUDE_TESTS=OFF
+            -DLLVM_ENABLE_PLUGINS=OFF
+            -DLLVM_INCLUDE_BENCHMARKS=OFF
+
+            # Extra things to disable
+            -DLLVM_INCLUDE_EXAMPLES=OFF
+            -DLLVM_ENABLE_TERMINFO=OFF
+            -DLLVM_ENABLE_LIBXML2=OFF
+            -DLLVM_ENABLE_ZLIB=OFF
+            -DLLVM_ENABLE_ZSTD=OFF
+            -DLLVM_ENABLE_CURL=OFF
+            # -DLLVM_ENABLE_HTTPLIB=OFF
+
+            # CMAKE LLVM Install
+            -DCMAKE_INSTALL_PREFIX="$PWD/install"
+          )
+
+          cmake "${cmake_args[@]}"
 
           ninja -C build llvm-config
           ninja -C build install/strip
@@ -231,7 +241,7 @@ jobs:
             build-native/lib/libLLVMSupport.a \
             build-native/lib/libLLVMDemangle.a \
             -lpthread -ldl \
-            -o install/cross/llvm-config
+            -o install/cross/llvm-config-arm64-linux
 
           file install/bin/llvm-config
 
