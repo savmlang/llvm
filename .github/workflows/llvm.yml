@@ -183,20 +183,6 @@ jobs:
 
           ninja -C build-native llvm-tblgen LLVMTargetParser LLVMSupport LLVMDemangle
 
-          clang++ -std=c++17 -O2 \
-            -I llvm/tools/llvm-config \
-            -I build-native/tools/llvm-config \
-            -I llvm/include \
-            -I build-native/include \
-            llvm/tools/llvm-config/llvm-config.cpp \
-            -Wl,--start-group \
-              build-native/lib/libLLVMTargetParser.a \
-              build-native/lib/libLLVMSupport.a \
-              build-native/lib/libLLVMDemangle.a \
-            -Wl,--end-group \
-            -lpthread -ldl \
-            -o "$(pwd)/llvm-config-arm64-linux"
-
           # Build
           cmake_args=(
             -G Ninja
@@ -247,9 +233,6 @@ jobs:
 
           mkdir -p install/bin
           cp build/bin/llvm-config* install/bin/
-
-          mkdir -p install/cross
-          cp $(pwd)/llvm-config-arm64-linux install/cross/llvm-config-arm64-linux
 
           file install/bin/llvm-config
 
